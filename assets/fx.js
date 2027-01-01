@@ -5,10 +5,8 @@ const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 try{
 
 /* 滚动进场：兄弟元素依次出现 */
-const count=new Map(),items=A('.fx-tiles>div,.section-title,.news>*,.feed>li,.story-side,.ch,.certs>button,main .card:not(.contact),.contact,.log-card').filter(e=>!e.closest('.fxhero'));
-function show(e){e.classList.add('in');const b=e.matches('.fx-tiles>div')&&Q('b',e);if(b)countUp(b)}
-function countUp(b){const txt=b.firstChild,full=txt.data,m=full.match(/\d+(?:\.\d+)?/);if(calm||!m)return;const d=(m[0].split('.')[1]||'').length,t0=performance.now();
-  b.style.minWidth=b.offsetWidth+'px';(function f(t){const p=Math.min(1,Math.max(0,(t-t0)/1300)),k=1-Math.pow(1-p,3);txt.data=p<1?full.replace(m[0],(m[0]*k).toFixed(d)):full;if(p<1)requestAnimationFrame(f)})(t0)}
+const count=new Map(),items=A('.fx-tiles>div,.section-title,.wk,.works-more>*,.ch-f,.feed>li,.story-side,.ch,.certs>button,main .card:not(.contact),.contact,.log-card').filter(e=>!e.closest('.fxhero'));
+function show(e){e.classList.add('in')}
 const io=new IntersectionObserver(l=>l.forEach(x=>{if(x.isIntersecting){io.unobserve(x.target);show(x.target)}}),{rootMargin:'0px 0px -6% 0px'});
 items.forEach(e=>{const n=count.get(e.parentElement)||0;count.set(e.parentElement,n+1);e.style.setProperty('--d',Math.min(n,5)*.07+'s');e.classList.add('fx-r');calm?show(e):io.observe(e)});
 
@@ -57,7 +55,7 @@ let prev=null;setInterval(()=>{if(!live()||performance.now()-resumed<2500||on.le
 
 /* 两路同步录像 */
 const demo=Q('#fxDemo'),vs=A('video',demo),seg=Q('.fx-seg',demo),btns=A('button',seg),pill=E('span','fx-pill'),pp=Q('[data-pp]',demo),sp=Q('[data-sp]',demo),trk=Q('.track i',demo),out=Q('output',demo),note=Q('.fx-note',demo),labs=A('.fx-cam span',demo);
-const RUNS=[['r4','左腕相机','左臂从桌边过来，靠近横躺的瓶子。'],['r17','左腕相机','右臂从右侧进入画面，随后左臂移到瓶子旁边。'],['r2','右腕相机','瓶子随右臂移动，右腕相机一直对着瓶身。']];
+const RUNS=[['r17','左腕相机','右臂从右侧进入画面，随后左臂移到瓶子旁边。'],['r4','左腕相机','左臂从桌边过来，靠近横躺的瓶子。'],['r2','右腕相机','瓶子随右臂移动，右腕相机一直对着瓶身。']];
 let want=!calm,near=false,cur=-1,rate=1,tok=0,ready=false;
 seg.prepend(pill);seg.classList.add('ok');const place=()=>{const b=btns[Math.max(0,cur)];if(b.offsetWidth){pill.style.width=b.offsetWidth+'px';pill.style.height=b.offsetHeight+'px';pill.style.transform=`translate(${b.offsetLeft}px,${b.offsetTop}px)`}};new ResizeObserver(place).observe(seg);
 const playing=()=>want&&near&&!document.hidden;
@@ -69,6 +67,15 @@ btns.forEach((b,i)=>b.onclick=()=>{want=true;load(i)});pp.onclick=()=>{want=!wan
 vs[0].addEventListener('ended',()=>{vs.forEach(v=>v.currentTime=0);drive()});
 vs[0].addEventListener('timeupdate',()=>{const d=vs[0].duration||1,t=vs[0].currentTime;trk.style.transform=`scaleX(${t/d})`;out.textContent=`${t.toFixed(1)} / ${d.toFixed(1)} 秒`;if(Math.abs(vs[1].currentTime-t)>.12&&t<vs[1].duration)vs[1].currentTime=t});
 new IntersectionObserver(l=>{near=l[l.length-1].isIntersecting;if(near&&cur<0)load(0);else drive()},{rootMargin:'120px'}).observe(demo);document.addEventListener('visibilitychange',drive);ui();
+
+/* 代表作品里的抢球视频：露出来才载入和播放 */
+const wv=Q('.wk-v'),wb=Q('.wk-pp');let wOn=!lite,wIn=false;
+const wUi=()=>{wb.className='wk-pp'+(wOn?'':' off');wb.setAttribute('aria-label',wOn?'暂停这段视频':'播放这段视频')};
+const wSync=()=>{wb.hidden=false;const go=wOn&&wIn&&!document.hidden;if(go){if(!wv.src)wv.src=wv.dataset.src;wv.play().catch(e=>{if(e.name==='NotAllowedError'){wOn=false;wUi()}})}else wv.pause();wUi()};
+wb.onclick=()=>{wOn=!wOn;wSync()};new IntersectionObserver(l=>{wIn=l[l.length-1].isIntersecting;wSync()},{threshold:.25}).observe(wv);document.addEventListener('visibilitychange',wSync);
+
+/* 手机上往下滑时收起助手按钮，停下或往上滑再出来 */
+let ly=scrollY,ft;addEventListener('scroll',()=>{if(innerWidth>=700)return;const d=scrollY-ly;ly=scrollY;if(d>3)H.classList.add('fab-off');else if(d<-3)H.classList.remove('fab-off');clearTimeout(ft);ft=setTimeout(()=>H.classList.remove('fab-off'),1000)},{passive:true});
 
 window.FX=true;
 }catch(e){H.classList.remove('fx-js');console.warn('动效没有启动：',e)}
