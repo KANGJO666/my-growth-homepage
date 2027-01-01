@@ -1,6 +1,6 @@
 这个网页用到的第三方代码和图形
 
-== Shouzhuo-Cursor-Skill（鼠标箭头、抓手图形和飞行参数，见 assets/crew.js）
+== Shouzhuo-Cursor-Skill（鼠标箭头、抓手图形见 assets/crew.js；移动、按压、拖拽、名牌跟随的动作模块见 assets/shouzhuo-cursor.js）
 https://github.com/Shouzhuo03/Shouzhuo-Cursor-Skill
 
 MIT License

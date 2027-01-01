@@ -5,9 +5,10 @@ const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 try{
 
 /* 滚动进场：兄弟元素依次出现 */
-const count=new Map(),items=A('.fx-tiles>div,.section-title,.wk,.works-more>*,.ch-f,.feed>li,.story-side,.ch,.certs>button,main .card:not(.contact),.contact,.log-card').filter(e=>!e.closest('.fxhero'));
+const count=new Map(),items=A('.fx-tiles>div,.section-title,.wk,.works-more>*,.ch-f,.feed>li,.story-side,.ch,.certs>button,main .card:not(.contact),.contact,.log-card,.page-head .eyebrow,.page-head h1,.page-head .lead,.page-head .filters,p.hint,.feed-old>summary').filter(e=>!e.closest('.fxhero')&&!(e.matches('p.hint')&&e.closest('.card')));
 function show(e){e.classList.add('in')}
 let crew=null;try{crew=!calm&&window.CREW?CREW.start(items,show):null}catch(e){console.warn('小鼠标没有启动：',e)}
+if(!crew)document.documentElement.classList.add('crew-hd');
 const io=new IntersectionObserver(l=>l.forEach(x=>{if(x.isIntersecting){io.unobserve(x.target);crew?crew(x.target):show(x.target)}}),{rootMargin:'0px 0px -6% 0px'});
 items.forEach(e=>{const n=count.get(e.parentElement)||0;count.set(e.parentElement,n+1);e.style.setProperty('--d',Math.min(n,5)*.07+'s');e.classList.add('fx-r');calm?show(e):io.observe(e)});
 
