@@ -7,7 +7,8 @@ try{
 /* 滚动进场：兄弟元素依次出现 */
 const count=new Map(),items=A('.fx-tiles>div,.section-title,.wk,.works-more>*,.ch-f,.feed>li,.story-side,.ch,.certs>button,main .card:not(.contact),.contact,.log-card').filter(e=>!e.closest('.fxhero'));
 function show(e){e.classList.add('in')}
-const io=new IntersectionObserver(l=>l.forEach(x=>{if(x.isIntersecting){io.unobserve(x.target);show(x.target)}}),{rootMargin:'0px 0px -6% 0px'});
+let crew=null;try{crew=!calm&&window.CREW?CREW.start(items,show):null}catch(e){console.warn('小鼠标没有启动：',e)}
+const io=new IntersectionObserver(l=>l.forEach(x=>{if(x.isIntersecting){io.unobserve(x.target);crew?crew(x.target):show(x.target)}}),{rootMargin:'0px 0px -6% 0px'});
 items.forEach(e=>{const n=count.get(e.parentElement)||0;count.set(e.parentElement,n+1);e.style.setProperty('--d',Math.min(n,5)*.07+'s');e.classList.add('fx-r');calm?show(e):io.observe(e)});
 
 /* 鼠标聚光 */
@@ -15,7 +16,7 @@ A('.fx-tiles>div,main .card,.log-card').forEach(e=>e.classList.add('fx-spot'));
 let mv=0,last;addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;last=e;if(!mv)mv=requestAnimationFrame(()=>{mv=0;const t=last.target.closest&&last.target.closest('.fx-spot');if(!t)return;const r=t.getBoundingClientRect();t.style.setProperty('--mx',last.clientX-r.left+'px');t.style.setProperty('--my',last.clientY-r.top+'px')})},{passive:true});
 
 /* 阅读进度和回到顶部 */
-const bar=E('div','fx-progress'),up=E('button','fx-top');bar.setAttribute('aria-hidden','true');up.type='button';up.textContent='↑';up.setAttribute('aria-label','回到顶部');up.onclick=()=>scrollTo({top:0,behavior:calm?'auto':'smooth'});document.body.append(bar,up);
+const bar=E('div','fx-progress'),up=E('button','fx-top');bar.setAttribute('aria-hidden','true');up.type='button';up.textContent='↑';up.setAttribute('aria-label',T('回到顶部'));up.onclick=()=>scrollTo({top:0,behavior:calm?'auto':'smooth'});document.body.append(bar,up);
 const line=calm?null:Q('.ch-line i');let lineOn=false;if(line)new IntersectionObserver(l=>{lineOn=l[l.length-1].isIntersecting;onScroll()}).observe(line.parentElement);
 let sc=0;const onScroll=()=>{sc=0;const h=H.scrollHeight-innerHeight;bar.style.transform=`scaleX(${h>0?Math.min(1,scrollY/h):0})`;if(lineOn){const b=line.parentElement.getBoundingClientRect();line.style.transform=`scaleY(${Math.min(1,Math.max(0,(innerHeight*.62-b.top)/b.height))})`}up.classList.toggle('on',scrollY>innerHeight*1.2)};
 addEventListener('scroll',()=>{if(!sc)sc=requestAnimationFrame(onScroll)},{passive:true});addEventListener('hashchange',()=>requestAnimationFrame(onScroll));onScroll();
@@ -26,16 +27,16 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
 
 /* 首屏 */
 const hero=Q('#fxhero'),stat=Q('.fx-stat',hero),log=Q('.fx-log',hero),sort=Q('.fx-sort',hero);
-log.textContent=sort.textContent='';const max=Math.max(...CHARTS.k.d.map(x=>x[1]));CHARTS.k.d.slice(0,6).forEach(([n,v],i)=>{const b=E('b');b.style.setProperty('--w',v/max*100+'%');b.style.setProperty('--n',i);b.textContent=n+' · '+v;sort.append(b)});
-const lines=ROUNDS.flatMap((r,i)=>[['#'+(i+1)+' '+r.say.replace(/、/g,' '),''],[r.v.split('：')[0]+' '+(r.ok?'已执行':r.v.split('：')[1].split('，')[0]),r.ok?'y':'n']]);let li=0;
+log.textContent='';const max=Math.max(...CHARTS.k.d.map(x=>x[1]));function bars(){sort.textContent='';CHARTS.k.d.slice(0,6).forEach(([n,v],i)=>{const b=E('b');b.style.setProperty('--w',v/max*100+'%');b.style.setProperty('--n',i);b.textContent=T(n)+' · '+v;sort.append(b)})}bars();
+const mk=()=>ROUNDS.flatMap((r,i)=>{const[k,v]=T(r.v).split(/[：:] ?/);return[['#'+(i+1)+' '+T(r.say).replace(/、|, /g,' '),''],[k+' '+(r.ok?T('已执行'):v.split(/[，,]/)[0]),r.ok?'y':'n']]});let lines=mk();let li=0;
 function addLine(){const[t,c]=lines[li++%lines.length],p=E('p',c);p.textContent=t;log.append(p);while(log.children.length>7)log.firstChild.remove()}
-for(let i=0;i<5;i++)addLine();
+const fill=()=>{for(let i=0;i<5;i++)addLine()};fill();
 
 const W=innerWidth,net=navigator.connection||{},lite=calm||net.saveData||/2g|3g/.test(net.effectiveType||'');
 let cap=lite?0:W>=1100?10:W>=700?6:3,inView=false,userOff=false,begun=false,loaded=document.readyState==='complete',on=[],resumed=0,tick=0;
 const live=()=>inView&&!document.hidden&&!userOff;
 function label(){const n=on.filter(v=>v.dataset.ok).length,all=on.every(v=>v.dataset.ok||v.dataset.bad);
-  stat.classList.toggle('play',n>0&&!userOff);stat.textContent=!on.length?'':userOff?'背景已暂停 · 点这里继续':!all?`正在载入录像 ${n}/${on.length}`:n?`${n} 路录像播放中 · 点这里暂停`:'录像没有自动播放 · 点这里试一次'}
+  stat.classList.toggle('play',n>0&&!userOff);stat.textContent=!on.length?'':userOff?T('背景已暂停 · 点这里继续'):!all?T('正在载入录像 {0}/{1}',n,on.length):n?T('{0} 路录像播放中 · 点这里暂停',n):T('录像没有自动播放 · 点这里试一次')}
 function start(v){return new Promise(done=>{let t;const end=k=>{clearTimeout(t);if(k==='ok')delete v.dataset.bad;if(!v.dataset.ok)v.dataset[k]=1;if(k==='ok')v.closest('.fx-win').classList.add('on');label();done()};
   v.addEventListener('playing',()=>end('ok'));v.addEventListener('error',()=>end('bad'),{once:true});t=setTimeout(()=>end('bad'),8000);
   v.preload='auto';v.src=v.dataset.src;if(live())v.play().catch(e=>{if(e.name==='NotAllowedError')end('bad')})})}
@@ -55,27 +56,31 @@ let prev=null;setInterval(()=>{if(!live()||performance.now()-resumed<2500||on.le
 
 /* 两路同步录像 */
 const demo=Q('#fxDemo'),vs=A('video',demo),seg=Q('.fx-seg',demo),btns=A('button',seg),pill=E('span','fx-pill'),pp=Q('[data-pp]',demo),sp=Q('[data-sp]',demo),trk=Q('.track i',demo),out=Q('output',demo),note=Q('.fx-note',demo),labs=A('.fx-cam span',demo);
-const RUNS=[['r17','左腕相机','右臂从右侧进入画面，随后左臂移到瓶子旁边。'],['r4','左腕相机','左臂从桌边过来，靠近横躺的瓶子。'],['r2','右腕相机','瓶子随右臂移动，右腕相机一直对着瓶身。']];
+const RUNS=[['r17','左腕相机','两条机械臂都在画面里，左臂移到瓶子旁边。'],['r4','左腕相机','左臂从桌边过来，靠近横躺的瓶子。'],['r2','右腕相机','瓶子随右臂移动，右腕相机一直对着瓶身。']];
 let want=!calm,near=false,cur=-1,rate=1,tok=0,ready=false;
 seg.prepend(pill);seg.classList.add('ok');const place=()=>{const b=btns[Math.max(0,cur)];if(b.offsetWidth){pill.style.width=b.offsetWidth+'px';pill.style.height=b.offsetHeight+'px';pill.style.transform=`translate(${b.offsetLeft}px,${b.offsetTop}px)`}};new ResizeObserver(place).observe(seg);
 const playing=()=>want&&near&&!document.hidden;
 function drive(){if(!ready)return;vs.forEach(v=>{v.playbackRate=rate;playing()?v.play().catch(()=>{want=false;ui()}):v.pause()});ui()}
-function ui(){pp.textContent=want?'暂停':'播放';sp.textContent=rate+'×'}
-function load(i){cur=i;ready=false;const my=++tok,[k,c,t]=RUNS[i];btns.forEach((b,j)=>b.setAttribute('aria-pressed',j===i));place();labs[1].textContent=c;note.textContent=t;out.textContent='载入中';trk.style.transform='scaleX(0)';
-  Promise.all(vs.map((v,j)=>new Promise(ok=>{v.pause();v.poster=`assets/vid/c-${k}${j?'w':'s'}.jpg`;v.addEventListener('canplay',ok,{once:true});v.addEventListener('error',()=>ok('bad'),{once:true});v.preload='auto';v.src=`assets/vid/c-${k}${j?'w':'s'}.mp4`;v.load()}))).then(r=>{if(my!==tok)return;if(r.includes('bad')){out.textContent='录像没有载入';return}ready=true;drive()})}
+function ui(){pp.textContent=T(want?'暂停':'播放');sp.textContent=rate+'×'}
+const names=()=>{const[,c,t]=RUNS[Math.max(0,cur)];labs[0].textContent=T('场景相机');labs[1].textContent=T(c);note.textContent=T(t)};names();
+function load(i){cur=i;ready=false;const my=++tok,[k]=RUNS[i];btns.forEach((b,j)=>b.setAttribute('aria-pressed',j===i));place();names();out.textContent=T('载入中');trk.style.transform='scaleX(0)';
+  Promise.all(vs.map((v,j)=>new Promise(ok=>{v.pause();v.poster=`assets/vid/c-${k}${j?'w':'s'}.jpg`;v.addEventListener('canplay',ok,{once:true});v.addEventListener('error',()=>ok('bad'),{once:true});v.preload='auto';v.src=`assets/vid/c-${k}${j?'w':'s'}.mp4`;v.load()}))).then(r=>{if(my!==tok)return;if(r.includes('bad')){out.textContent=T('录像没有载入');return}ready=true;drive()})}
 btns.forEach((b,i)=>b.onclick=()=>{want=true;load(i)});pp.onclick=()=>{want=!want;drive();ui()};sp.onclick=()=>{rate=rate===1?2:1;drive();ui()};
 vs[0].addEventListener('ended',()=>{vs.forEach(v=>v.currentTime=0);drive()});
-vs[0].addEventListener('timeupdate',()=>{const d=vs[0].duration||1,t=vs[0].currentTime;trk.style.transform=`scaleX(${t/d})`;out.textContent=`${t.toFixed(1)} / ${d.toFixed(1)} 秒`;if(Math.abs(vs[1].currentTime-t)>.12&&t<vs[1].duration)vs[1].currentTime=t});
+vs[0].addEventListener('timeupdate',()=>{const d=vs[0].duration||1,t=vs[0].currentTime;trk.style.transform=`scaleX(${t/d})`;out.textContent=T('{0} / {1} 秒',t.toFixed(1),d.toFixed(1));if(Math.abs(vs[1].currentTime-t)>.12&&t<vs[1].duration)vs[1].currentTime=t});
 new IntersectionObserver(l=>{near=l[l.length-1].isIntersecting;if(near&&cur<0)load(0);else drive()},{rootMargin:'120px'}).observe(demo);document.addEventListener('visibilitychange',drive);ui();
 
 /* 代表作品里的抢球视频：露出来才载入和播放 */
 const wv=Q('.wk-v'),wb=Q('.wk-pp');let wOn=!lite,wIn=false;
-const wUi=()=>{wb.className='wk-pp'+(wOn?'':' off');wb.setAttribute('aria-label',wOn?'暂停这段视频':'播放这段视频')};
+const wUi=()=>{wb.className='wk-pp'+(wOn?'':' off');wb.setAttribute('aria-label',T(wOn?'暂停这段视频':'播放这段视频'))};
 const wSync=()=>{wb.hidden=false;const go=wOn&&wIn&&!document.hidden;if(go){if(!wv.src)wv.src=wv.dataset.src;wv.play().catch(e=>{if(e.name==='NotAllowedError'){wOn=false;wUi()}})}else wv.pause();wUi()};
 wb.onclick=()=>{wOn=!wOn;wSync()};new IntersectionObserver(l=>{wIn=l[l.length-1].isIntersecting;wSync()},{threshold:.25}).observe(wv);document.addEventListener('visibilitychange',wSync);
 
-/* 手机上往下滑时收起助手按钮，停下或往上滑再出来 */
-let ly=scrollY,ft;addEventListener('scroll',()=>{if(innerWidth>=700)return;const d=scrollY-ly;ly=scrollY;if(d>3)H.classList.add('fab-off');else if(d<-3)H.classList.remove('fab-off');clearTimeout(ft);ft=setTimeout(()=>H.classList.remove('fab-off'),1000)},{passive:true});
+/* 手机上往下滑时收起助手按钮，往上滑、回到顶部或到页底再出来 */
+let ly=scrollY,ft;addEventListener('scroll',()=>{if(innerWidth>=700)return;const d=scrollY-ly;ly=scrollY;if(d>3)H.classList.add('fab-off');else if(d<-3)H.classList.remove('fab-off');clearTimeout(ft);ft=setTimeout(()=>{if(scrollY<80||scrollY+innerHeight>H.scrollHeight-80)H.classList.remove('fab-off')},200)},{passive:true});
+
+/* 换语言时，把这里写出来的文字也换掉 */
+document.addEventListener('langchange',()=>{lines=mk();li=0;log.textContent='';fill();bars();label();ui();names();wUi();up.setAttribute('aria-label',T('回到顶部'))});
 
 window.FX=true;
 }catch(e){H.classList.remove('fx-js');console.warn('动效没有启动：',e)}

@@ -273,6 +273,10 @@ panel.addEventListener('keydown',e=>{if(e.key==='Escape'&&!PAGE)close()});
 ta.addEventListener('input',()=>{send.disabled=busy||!ta.value.trim();ta.style.height='auto';ta.style.height=Math.min(120,ta.scrollHeight)+'px'});
 ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();form.requestSubmit()}});
 form.addEventListener('submit',e=>{e.preventDefault();ask(ta.value)});
+/* 主页切到英文时，外壳说明换成英文；资料本身是中文，回答仍是中文 */
+const LANG=[['.fab span','问校园助手','Ask the handbook'],['header b','华科校园手册问答助手','HUST handbook assistant'],['header small','本地检索版，手册为 2024 版','2024 handbook. Ask and answer in Chinese'],['.foot','答案摘自官方资料，办理前请以学校最新通知为准。','Answers quote official documents. Check the latest notices before you apply.']];
+function shellLang(){const en=document.documentElement.lang==='en';LANG.forEach(([q,z,e])=>{$(q).textContent=en?e:z});fab.setAttribute('aria-label',en?LANG[0][2]:LANG[0][1])}
+if(!PAGE){document.addEventListener('langchange',shellLang);if(document.documentElement.lang==='en')shellLang()}
 if(PAGE){w.classList.add('page');const l=E('a','home','返回主页');l.href='index.html';$('header').insertBefore(l,$('.libb'));open()}
 window.CampusAssistant={open,close,ask(q){open();return ask(q)},answer,reset(){mem.topic=null}};
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-ask]');if(t){e.preventDefault();window.CampusAssistant.ask(t.dataset.ask)}});
