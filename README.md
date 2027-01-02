@@ -14,6 +14,13 @@
 
 现在是本地检索版：靠关键词和规则查资料，没有接大模型，换一种问法可能答不准，办理前请以学校最新通知为准。查菜谱动态和通知时会经 r.jina.ai 读取官网，查天气用 open-meteo，连不上时会直接说明。
 
+## 两处互动
+
+- **小鼠标和黑洞**（`assets/crew.js`）：小鼠标从左下角的黑洞里出来，把页面一步步搭好，搭完再被吸回去。点一下黑洞可以重搭一遍，页脚可以关掉。
+- **双臂白模**（`assets/arm.js`）：两台 PiPER 跟着鼠标走，点一下夹爪开合，手机上点哪儿去哪儿，键盘用方向键和空格。姿态由浏览器实时解算，没有用第三方库。
+
+系统开了“减少动态效果”时，小鼠标和黑洞不出现，机械臂只在点击或按键时直接摆到位。
+
 ## 持续更新
 
 通过编辑 `index.html` 补充学习记录和项目经历，核对内容后将改动提交到 GitHub。
@@ -27,4 +34,5 @@
 - 首页背景和“真机录像”是我在实验室用双臂 PiPER 录的画面，背景部分统一染了色。
 - 比赛现场的合影已征得队友同意。
 - 证书图片遮住了队友、其他指导老师的姓名和证书编号。
+- 机械臂白模来自松灵官方的 [piper_ros](https://github.com/agilexrobotics/piper_ros) 和 [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie)，MIT 许可，全文见 `assets/piper-LICENSE.txt`。
 - 字体为 Space Grotesk 和 JetBrains Mono（SIL OFL 许可），工具图标来自 Simple Icons；校徽归华中科技大学所有，只用来说明就读学校。
