@@ -8,7 +8,7 @@ const X=.47,GAP=.045,READY=[0,-.03,.27],FOLD=[0,.12,-.12,0,.3,0],PREF=[0,1.35,-1
 let K,gl,P={},arms=[],vis=false,raf=0,last=0,aim=null,cur=READY.slice(),goal=READY.slice(),look=[0,0],W=0,H=0,cam,state='idle',mouse=false,poke=0,lk=[0,0],mode='follow',path=null,ghost=null,clock=0,used=false;
 const chip=document.createElement('span');chip.className='arm-chip';chip.setAttribute('aria-hidden','true');box.append(chip);
 const Tx=(s,...v)=>typeof T==='function'?T(s,...v):s.replace('{0}',v[0]),say=(s,...v)=>{const x=s?Tx(s,...v):'';if(chip.textContent!==x)chip.textContent=x;chip.dataset.m=mode};
-const tip0=()=>say(used?'':matchMedia('(hover:none)').matches?'按住横着滑，画一条轨迹':'按住左键，画一条轨迹');
+const tip0=()=>say(used?'':matchMedia('(hover:none)').matches?'横着滑，或按住再画':'按住左键，画一条轨迹');
 
 /* ---- 矩阵，列主序 ---- */
 const mul=(a,b)=>{const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s}return o};
@@ -134,18 +134,26 @@ const pos=e=>{const r=C.getBoundingClientRect();return[e.clientX-r.left,e.client
 let raw=null,hit=0;
 const add=(x,y)=>{const p=pen(x,y);goal=p.slice();aim=p.slice();if(raw.length&&dist(p,raw[raw.length-1])<.004)return;raw.push(p);const n=measure(raw);if(n>.03){if(mode!=='draw'){mode='draw';arms.forEach(a=>{a.q1=a.q.slice()})}const k=path.pts[path.pts.length-1].k,a=arms[k];if(!ghost||ghost.a!==a)ghost={a,q:solve(a,a.q,p,dir(a,p),40),o:1};ghost.p=p;say('规划中，{0} 个路点',Math.floor(n/.025)+1)}if(calm.matches){if(ghost)ghost.q=solve(ghost.a,ghost.q,p,dir(ghost.a,p),20);draw()}else go()};
 const run=()=>{used=true;compile(raw);raw=null;if(calm.matches){arms.forEach(a=>{const x=a.tr[a.tr.length-1];a.q=(x.g?x.g.Q[x.g.Q.length-1]:x.b).slice();a.q1=a.q.slice();a.v.fill(0)});path.done=1e3;ghost=null;mode='follow';tip0();draw()}else{mode='run';clock=-.18;go()}};
-C.addEventListener('pointerdown',e=>{if(state!=='on'||e.button||!e.isPrimary)return;if(mode==='run')settle();size();view();path=null;ghost=null;raw=[];hit=0;try{C.setPointerCapture(e.pointerId)}catch(_){}if(!calm.matches)aimAt(...pos(e));raw.push(pen(...pos(e)))});
-C.addEventListener('pointermove',e=>{if(state!=='on')return;if(e.pointerType==='mouse')mouse=!calm.matches;if(raw){(e.getCoalescedEvents?.()||[]).concat(e).slice(-6).forEach(v=>add(...pos(v)));return}if(!calm.matches&&mode==='follow')aimAt(...pos(e));else if(mode==='run'){aim=ray(...pos(e))}});
+const begin=(x,y)=>{if(mode==='run')settle();size();view();path=null;ghost=null;raw=[];if(!calm.matches)aimAt(x,y);raw.push(pen(x,y))},drop=()=>{if(raw){raw=path=ghost=null;if(mode==='draw')settle();go()}};
+/* 手指要先分清是画线还是翻页：横着起手、或按住一小会儿再动，是画线；直接上下滑，是翻页；两根手指归浏览器缩放 */
+let tap=null;
+C.addEventListener('touchstart',e=>{if(e.touches.length>1){tap=null;drop();return}if(state!=='on')return;const t=e.touches[0];tap={x:t.clientX,y:t.clientY,at:pos(t),t:performance.now()}},{passive:true});
+C.addEventListener('touchmove',e=>{if(tap&&!raw){const t=e.touches[0],x=abs(t.clientX-tap.x),y=abs(t.clientY-tap.y);if(hypot(x,y)<5)return;if(e.cancelable&&(x>y*.8||performance.now()-tap.t>220)){begin(...tap.at);add(...pos(t))}tap=null}if(raw&&e.cancelable)e.preventDefault()},{passive:false});
+C.addEventListener('contextmenu',e=>{if(tap||raw&&e.pointerType!=='mouse')e.preventDefault()});
+C.addEventListener('pointerdown',e=>{if(state!=='on'||e.button||!e.isPrimary)return;hit=0;try{C.setPointerCapture(e.pointerId)}catch(_){}if(e.pointerType==='touch'){if(mode==='follow'&&!calm.matches)aimAt(...pos(e));return}begin(...pos(e))});
+C.addEventListener('pointermove',e=>{if(state!=='on'||e.pointerType==='touch'&&!raw)return;if(e.pointerType==='mouse')mouse=!calm.matches;if(raw){(e.getCoalescedEvents?.()||[]).concat(e).slice(-6).forEach(v=>add(...pos(v)));return}if(!calm.matches&&mode==='follow')aimAt(...pos(e));else if(mode==='run'){aim=ray(...pos(e))}});
 C.addEventListener('pointerup',()=>{if(!raw)return;if(mode==='draw'&&path&&path.pts[path.pts.length-1].l>.03){hit=1;run()}else{raw=path=ghost=null}});
-C.addEventListener('pointercancel',()=>{if(raw){raw=path=ghost=null;if(mode==='draw')settle();go()}});
+C.addEventListener('pointercancel',()=>{tap=null;drop()});
 C.addEventListener('pointerleave',()=>{mouse=false;if(!calm.matches){aim=null;look=[0,0]}go()});
-C.addEventListener('click',e=>{if(state!=='on'||hit){hit=0;return}aimAt(...pos(e));pinch();calm.matches?snap():go()});
+C.addEventListener('click',e=>{tap=null;if(state!=='on'||hit){hit=0;return}if(mode==='run')settle();aimAt(...pos(e));pinch();calm.matches?snap():go()});
 /* 回车：不用鼠标也能看一遍规划和执行 */
 const demo=()=>{if(mode==='run')settle();raw=[];for(let i=0;i<=60;i++){const u=i/60,z=.27+.11*sin(u*PI*3);raw.push([-.27+.54*u,(z-.27)*.55,z])}run()};
 C.addEventListener('keydown',e=>{const d={ArrowLeft:[-.05,0],ArrowRight:[.05,0],ArrowUp:[0,.05],ArrowDown:[0,-.05]}[e.key];if(state!=='on'||!d&&e.key!==' '&&e.key!=='Enter')return;e.preventDefault();if(e.key==='Enter'){demo();return}if(mode!=='follow')return;if(d){const a=aim||READY;const z=lim(a[2]+d[1],.05,.56);aim=[lim(a[0]+d[0],-.42,.42),lim((z-.27)*.55,-.22,.2),z]}else pinch();calm.matches?snap():go()});
 C.addEventListener('blur',()=>{if(!mouse&&!calm.matches){aim=null;go()}});
 C.addEventListener('webglcontextlost',e=>{e.preventDefault();state='off';box.classList.remove('on');chip.textContent=''});document.addEventListener('langchange',()=>{if(state==='on'&&mode==='follow')tip0()});
 new IntersectionObserver((l,o)=>{if(l.some(x=>x.isIntersecting)){o.disconnect();load()}},{rootMargin:'700px 0px'}).observe(box);
+/* 手机网慢：离得还远时先把模型文件下载好，不解析，不影响正在放的动画 */
+if(matchMedia('(hover:none)').matches)new IntersectionObserver((l,o)=>{if(l.some(x=>x.isIntersecting)){o.disconnect();if(state==='idle'){const k=document.createElement('link');k.rel='preload';k.as='script';k.href='assets/piper-model.js';document.head.append(k)}}},{rootMargin:'2600px 0px'}).observe(box);
 /* 露出小半之后才从收起的姿势展开 */
 new IntersectionObserver(l=>{vis=l[l.length-1].isIntersecting;last=0;go()},{threshold:.35}).observe(box);
 addEventListener('resize',()=>{if(state==='on')draw()});document.addEventListener('visibilitychange',()=>{last=0;go()});

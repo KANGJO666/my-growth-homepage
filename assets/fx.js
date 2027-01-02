@@ -33,27 +33,31 @@ const mk=()=>ROUNDS.flatMap((r,i)=>{const[k,v]=T(r.v).split(/[：:] ?/);return[[
 function addLine(){const[t,c]=lines[li++%lines.length],p=E('p',c);p.textContent=t;log.append(p);while(log.children.length>7)log.firstChild.remove()}
 const fill=()=>{for(let i=0;i<5;i++)addLine()};fill();
 
-const W=innerWidth,net=navigator.connection||{},lite=calm||net.saveData||/2g|3g/.test(net.effectiveType||'');
-let cap=lite?0:W>=1100?10:W>=700?6:3,inView=false,userOff=false,begun=false,loaded=document.readyState==='complete',on=[],resumed=0,tick=0;
+const W=innerWidth,net=navigator.connection||{},phone=W<700,lite=calm||net.saveData||(phone?/2g/:/2g|3g/).test(net.effectiveType||'');   // 安卓把延迟超过约 270 ms 的网都叫 3g，这几段录像每段才 0.1 MB，手机上照播
+const CAP=W>=1100?10:W>=700?6:3;let cap=lite?0:CAP,inView=false,userOff=false,begun=false,loaded=phone||document.readyState==='complete',on=[],resumed=0,tick=0;
+let free;const calmed=new Promise(r=>{free=r});   // 首屏录像都播起来，或者人已经滑走了，才轮到下面的视频下载
 const live=()=>inView&&!document.hidden&&!userOff;
 function label(){const n=on.filter(v=>v.dataset.ok).length,all=on.every(v=>v.dataset.ok||v.dataset.bad);
-  stat.classList.toggle('play',n>0&&!userOff);stat.textContent=!on.length?'':userOff?T('背景已暂停 · 点这里继续'):!all?T('正在载入录像 {0}/{1}',n,on.length):n?T('{0} 路录像播放中 · 点这里暂停',n):T('录像没有自动播放 · 点这里试一次')}
+  stat.classList.toggle('play',n>0&&!userOff);stat.textContent=!on.length?(begun&&!cap&&!calm?T('录像没有自动播放 · 点这里试一次'):''):userOff?T('背景已暂停 · 点这里继续'):!all?T('正在载入录像 {0}/{1}',n,on.length):n?T('{0} 路录像播放中 · 点这里暂停',n):T('录像没有自动播放 · 点这里试一次')}
 function start(v){return new Promise(done=>{let t;const end=k=>{clearTimeout(t);if(k==='ok')delete v.dataset.bad;if(!v.dataset.ok)v.dataset[k]=1;if(k==='ok')v.closest('.fx-win').classList.add('on');label();done()};
   v.addEventListener('playing',()=>end('ok'));v.addEventListener('error',()=>end('bad'),{once:true});t=setTimeout(()=>end('bad'),8000);
   v.preload='auto';v.src=v.dataset.src;if(live())v.play().catch(e=>{if(e.name==='NotAllowedError')end('bad')})})}
-function begin(){if(begun||!loaded||!inView)return;begun=true;addEventListener('hashchange',()=>H.classList.add('fx-done'),{once:true});if(!cap)return;
-  const r=Q('.fx-wall',hero).getBoundingClientRect(),cx=W<700?W*.5:W*.74,cy=r.top+r.height*.45;
+function begin(){if(begun||!loaded||!inView)return;begun=true;addEventListener('hashchange',()=>H.classList.add('fx-done'),{once:true});if(!cap){label();free();return}wall()}
+function wall(){const r=Q('.fx-wall',hero).getBoundingClientRect(),cx=W<700?W*.5:W*.74,cy=r.top+r.height*.45;
   on=A('video',hero).filter(v=>v.offsetParent).map(v=>{const b=v.getBoundingClientRect();return[Math.hypot(b.x+b.width/2-cx,b.y+b.height/2-cy),v]}).sort((a,b)=>a[0]-b[0]).slice(0,cap).map(x=>x[1]);
-  label();const q=[...on],next=()=>{const v=q.shift();if(v)start(v).then(next)};next();next();next()}
-function sync(){const s=live();hero.classList.toggle('off',!s);if(s)resumed=performance.now();on.forEach(v=>{if(v.src)s?v.play().catch(()=>{}):v.pause()});clearInterval(tick);if(s&&!calm)tick=setInterval(addLine,1500);begin()}
+  label();const q=[...on],next=()=>{const v=q.shift();if(v)start(v).then(next);else if(on.every(v=>v.dataset.ok||v.dataset.bad))free()};next();next();next()}
+function sync(){const s=live();if(begun&&!s)free();hero.classList.toggle('off',!s);if(s)resumed=performance.now();on.forEach(v=>{if(v.src)s?v.play().catch(()=>{}):v.pause()});clearInterval(tick);if(s&&!calm)tick=setInterval(addLine,1500);begin()}
 new IntersectionObserver(l=>{inView=l[l.length-1].intersectionRatio>=.3;sync()},{threshold:[0,.3]}).observe(hero);
 document.addEventListener('visibilitychange',sync);addEventListener('pageshow',e=>{if(e.persisted)sync()});
 addEventListener('load',()=>{loaded=true;begin()});
-stat.onclick=()=>{if(!on.some(v=>v.dataset.ok)){on.forEach(v=>v.play().catch(()=>{}));return}userOff=!userOff;sync();label()};
+stat.onclick=()=>{if(!on.length){cap=CAP;wall();return}if(!on.some(v=>v.dataset.ok)){on.forEach(v=>v.play().catch(()=>{}));return}userOff=!userOff;sync();label()};
 /* 丢帧太多就减少路数（看丢帧率，不看页面帧率） */
 let prev=null;setInterval(()=>{if(!live()||performance.now()-resumed<2500||on.length<4){prev=null;return}
   const s=on.reduce((a,v)=>{const q=v.getVideoPlaybackQuality();return[a[0]+q.droppedVideoFrames,a[1]+q.totalVideoFrames]},[0,0]);
   if(prev&&s[1]-prev[1]>100&&(s[0]-prev[0])/(s[1]-prev[1])>.25){on.splice(on.length>6?6:3).forEach(v=>v.pause());label();prev=null}else prev=s},3000);
+
+/* 手机上趁人在看上面的内容，先把下面的视频下好，滑到时已经能播。iPhone 不播就不下载，所以先播起来，没露面就马上停 */
+const ahead=(e,f)=>{if(phone&&!lite)calmed.then(()=>new IntersectionObserver((l,o)=>{if(l.some(x=>x.isIntersecting)){o.disconnect();f()}},{rootMargin:'2600px 0px'}).observe(e))};
 
 /* 两路同步录像 */
 const demo=Q('#fxDemo'),vs=A('video',demo),seg=Q('.fx-seg',demo),btns=A('button',seg),pill=E('span','fx-pill'),pp=Q('[data-pp]',demo),sp=Q('[data-sp]',demo),trk=Q('.track i',demo),out=Q('output',demo),note=Q('.fx-note',demo),labs=A('.fx-cam span',demo);
@@ -61,21 +65,21 @@ const RUNS=[['r17','左腕相机','两条机械臂都在画面里，左臂移到
 let want=!calm,near=false,cur=-1,rate=1,tok=0,ready=false;
 seg.prepend(pill);seg.classList.add('ok');const place=()=>{const b=btns[Math.max(0,cur)];if(b.offsetWidth){pill.style.width=b.offsetWidth+'px';pill.style.height=b.offsetHeight+'px';pill.style.transform=`translate(${b.offsetLeft}px,${b.offsetTop}px)`}};new ResizeObserver(place).observe(seg);
 const playing=()=>want&&near&&!document.hidden;
-function drive(){if(!ready)return;vs.forEach(v=>{v.playbackRate=rate;playing()?v.play().catch(()=>{want=false;ui()}):v.pause()});ui()}
+function drive(){if(!ready)return;vs.forEach(v=>{v.playbackRate=rate;playing()?v.play().catch(e=>{if(e.name==='NotAllowedError'){want=false;ui()}}):v.pause()});ui()}
 function ui(){pp.textContent=T(want?'暂停':'播放');sp.textContent=rate+'×'}
 const names=()=>{const[,c,t]=RUNS[Math.max(0,cur)];labs[0].textContent=T('场景相机');labs[1].textContent=T(c);note.textContent=T(t)};names();
 function load(i){cur=i;ready=false;const my=++tok,[k]=RUNS[i];btns.forEach((b,j)=>b.setAttribute('aria-pressed',j===i));place();names();out.textContent=T('载入中');trk.style.transform='scaleX(0)';
-  Promise.all(vs.map((v,j)=>new Promise(ok=>{v.pause();v.poster=`assets/vid/c-${k}${j?'w':'s'}.jpg`;v.addEventListener('canplay',ok,{once:true});v.addEventListener('error',()=>ok('bad'),{once:true});v.preload='auto';v.src=`assets/vid/c-${k}${j?'w':'s'}.mp4`;v.load()}))).then(r=>{if(my!==tok)return;if(r.includes('bad')){out.textContent=T('录像没有载入');return}ready=true;drive()})}
+  Promise.all(vs.map((v,j)=>new Promise(ok=>{v.pause();v.poster=`assets/vid/c-${k}${j?'w':'s'}.jpg`;v.addEventListener('canplay',ok,{once:true});if(phone)setTimeout(ok,8000);v.addEventListener('error',()=>ok('bad'),{once:true});v.preload='auto';v.src=`assets/vid/c-${k}${j?'w':'s'}.mp4`;v.load();if(phone&&want)v.play().catch(e=>{if(e.name==='NotAllowedError'){want=false;ok()}})}))).then(r=>{if(my!==tok)return;if(r.includes('bad')){out.textContent=T('录像没有载入');return}ready=true;if(!want)out.textContent='';drive()})}
 btns.forEach((b,i)=>b.onclick=()=>{want=true;load(i)});pp.onclick=()=>{want=!want;drive();ui()};sp.onclick=()=>{rate=rate===1?2:1;drive();ui()};
 vs[0].addEventListener('ended',()=>{vs.forEach(v=>v.currentTime=0);drive()});
 vs[0].addEventListener('timeupdate',()=>{const d=vs[0].duration||1,t=vs[0].currentTime;trk.style.transform=`scaleX(${t/d})`;out.textContent=T('{0} / {1} 秒',t.toFixed(1),d.toFixed(1));if(Math.abs(vs[1].currentTime-t)>.12&&t<vs[1].duration)vs[1].currentTime=t});
-new IntersectionObserver(l=>{near=l[l.length-1].isIntersecting;if(near&&cur<0)load(0);else drive()},{rootMargin:'120px'}).observe(demo);document.addEventListener('visibilitychange',drive);ui();
+new IntersectionObserver(l=>{near=l[l.length-1].isIntersecting;if(near&&cur<0)load(0);else drive()},{rootMargin:'120px'}).observe(demo);ahead(demo,()=>{if(cur<0)load(0)});document.addEventListener('visibilitychange',drive);ui();
 
 /* 代表作品里的抢球视频：露出来才载入和播放 */
 const wv=Q('.wk-v'),wb=Q('.wk-pp');let wOn=!lite,wIn=false;
 const wUi=()=>{wb.className='wk-pp'+(wOn?'':' off');wb.setAttribute('aria-label',T(wOn?'暂停这段视频':'播放这段视频'))};
 const wSync=()=>{wb.hidden=false;const go=wOn&&wIn&&!document.hidden;if(go){if(!wv.src)wv.src=wv.dataset.src;wv.play().catch(e=>{if(e.name==='NotAllowedError'){wOn=false;wUi()}})}else wv.pause();wUi()};
-wb.onclick=()=>{wOn=!wOn;wSync()};new IntersectionObserver(l=>{wIn=l[l.length-1].isIntersecting;wSync()},{threshold:.25}).observe(wv);document.addEventListener('visibilitychange',wSync);
+wb.onclick=()=>{wOn=!wOn;wSync()};ahead(wv,()=>{if(!wOn||wv.src)return;wv.src=wv.dataset.src;wv.preload='auto';wv.play().then(()=>{if(!wIn)wv.pause()}).catch(()=>{})});new IntersectionObserver(l=>{wIn=l[l.length-1].isIntersecting;wSync()},{threshold:.25}).observe(wv);document.addEventListener('visibilitychange',wSync);
 
 /* 手机上往下滑时收起助手按钮，往上滑、回到顶部或到页底再出来 */
 let ly=scrollY,ft;addEventListener('scroll',()=>{if(innerWidth>=700)return;const d=scrollY-ly;ly=scrollY;if(d>3)H.classList.add('fab-off');else if(d<-3)H.classList.remove('fab-off');clearTimeout(ft);ft=setTimeout(()=>{if(scrollY<80||scrollY+innerHeight>H.scrollHeight-80)H.classList.remove('fab-off')},200)},{passive:true});
