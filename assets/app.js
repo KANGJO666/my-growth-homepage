@@ -16,11 +16,11 @@ const pages=$$('[data-page]');
 function navigate(){
   if(location.hash==='#main')return;
   const[name,target]=(location.hash.slice(1)||'index.html').split('/'),current=pages.some(p=>p.dataset.page===name)?name:'index.html';
-  pages.forEach(p=>p.hidden=p.dataset.page!==current);
+  const was=pages.some(p=>!p.hidden&&p.dataset.page!==current); pages.forEach(p=>p.hidden=p.dataset.page!==current);
   $$('.site-header nav a').forEach(a=>a.getAttribute('href')==='#'+current?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   navPill();
   const el=target&&document.getElementById(target);
-  if(el)el.scrollIntoView({behavior:'auto',block:'start'});else window.scrollTo({top:0,behavior:'instant'});
+  if(el){if(el.hidden||!el.offsetParent)return;const far=was||Math.abs(el.getBoundingClientRect().top)>innerHeight*2;el.scrollIntoView({behavior:far?'instant':'auto',block:'start'})}else window.scrollTo({top:0,behavior:'instant'});
 }
 addEventListener('hashchange',navigate);
 /* 导航栏：滑块跟着当前页走；首屏还在顶上时用深色 */

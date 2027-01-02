@@ -4,13 +4,17 @@ const H=document.documentElement,Q=(s,r=document)=>r.querySelector(s),A=(s,r=doc
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 try{
 
-/* 滚动进场：兄弟元素依次出现 */
-const count=new Map(),items=A('.fx-tiles>div,.section-title,.wk,.works-more>*,.ch-f,.feed>li,.story-side,.ch,.certs>button,main .card:not(.contact),.contact,.log-card,.page-head .eyebrow,.page-head h1,.page-head .lead,.page-head .filters,p.hint,.feed-old>summary').filter(e=>!e.closest('.fxhero')&&!(e.matches('p.hint')&&e.closest('.card')));
+/* 滚动进场：快进视口时整块淡入，0.28 秒，不排队。小鼠标只管首屏（crew.js） */
+const items=A('.fx-tiles>div,.section-title,.wk,.works-all,.feed>li,.story-side,.ch,.certs>button,main .card,.arm-t,#armCv,.log-card,.page-head .eyebrow,.page-head h1,.page-head .lead,.page-head .filters,p.hint,.feed-old>summary').filter(e=>!e.closest('.fxhero')&&!(e.matches('p.hint')&&e.closest('.card')));
 function show(e){e.classList.add('in')}
-let crew=null;try{crew=!calm&&window.CREW?CREW.start(items,show):null}catch(e){console.warn('小鼠标没有启动：',e)}
-if(!crew)document.documentElement.classList.add('crew-hd');
-const io=new IntersectionObserver(l=>l.forEach(x=>{if(x.isIntersecting){io.unobserve(x.target);crew?crew(x.target):show(x.target)}}),{rootMargin:'0px 0px -6% 0px'});
-items.forEach(e=>{const n=count.get(e.parentElement)||0;count.set(e.parentElement,n+1);e.style.setProperty('--d',Math.min(n,5)*.07+'s');e.classList.add('fx-r');calm?show(e):io.observe(e)});
+try{calm||!window.CREW?H.classList.add('crew-hd'):CREW.start()}catch(e){H.classList.add('crew-hd');console.warn('小鼠标没有启动：',e)}
+const io=new IntersectionObserver(l=>l.forEach(x=>{if(x.isIntersecting){io.unobserve(x.target);show(x.target)}}),{rootMargin:'140px 0px'});
+items.forEach(e=>{e.classList.add('fx-r');calm?show(e):io.observe(e)});
+
+/* 故事：全部展开或收起；打印时全部展开 */
+const all=Q('.st-all'),ds=A('.ch details'),sAll=()=>{all.textContent=T(ds.every(d=>d.open)?'全部收起':'展开全文')};
+if(all){all.hidden=false;all.onclick=()=>{const o=!ds.every(d=>d.open);ds.forEach(d=>d.open=o)};ds.forEach(d=>d.addEventListener('toggle',sAll));sAll()}
+addEventListener('beforeprint',()=>A('main details').forEach(d=>d.open=true));
 
 /* 鼠标聚光 */
 A('.fx-tiles>div,main .card,.log-card').forEach(e=>e.classList.add('fx-spot'));
@@ -34,7 +38,7 @@ function addLine(){const[t,c]=lines[li++%lines.length],p=E('p',c);p.textContent=
 const fill=()=>{for(let i=0;i<5;i++)addLine()};fill();
 
 const W=innerWidth,net=navigator.connection||{},lite=calm||net.saveData||/2g|3g/.test(net.effectiveType||'');
-let cap=lite?0:W>=1100?10:W>=700?6:3,inView=false,userOff=false,begun=false,loaded=document.readyState==='complete',on=[],resumed=0,tick=0;
+let cap=lite?0:W>=1100?10:W>720?6:3,inView=false,userOff=false,begun=false,loaded=document.readyState==='complete',on=[],resumed=0,tick=0;
 const live=()=>inView&&!document.hidden&&!userOff;
 function label(){const n=on.filter(v=>v.dataset.ok).length,all=on.every(v=>v.dataset.ok||v.dataset.bad);
   stat.classList.toggle('play',n>0&&!userOff);stat.textContent=!on.length?'':userOff?T('背景已暂停 · 点这里继续'):!all?T('正在载入录像 {0}/{1}',n,on.length):n?T('{0} 路录像播放中 · 点这里暂停',n):T('录像没有自动播放 · 点这里试一次')}
@@ -42,7 +46,7 @@ function start(v){return new Promise(done=>{let t;const end=k=>{clearTimeout(t);
   v.addEventListener('playing',()=>end('ok'));v.addEventListener('error',()=>end('bad'),{once:true});t=setTimeout(()=>end('bad'),8000);
   v.preload='auto';v.src=v.dataset.src;if(live())v.play().catch(e=>{if(e.name==='NotAllowedError')end('bad')})})}
 function begin(){if(begun||!loaded||!inView)return;begun=true;addEventListener('hashchange',()=>H.classList.add('fx-done'),{once:true});if(!cap)return;
-  const r=Q('.fx-wall',hero).getBoundingClientRect(),cx=W<700?W*.5:W*.74,cy=r.top+r.height*.45;
+  const r=Q('.fx-wall',hero).getBoundingClientRect(),cx=W<=720?W*.5:W*.74,cy=r.top+r.height*.45;
   on=A('video',hero).filter(v=>v.offsetParent).map(v=>{const b=v.getBoundingClientRect();return[Math.hypot(b.x+b.width/2-cx,b.y+b.height/2-cy),v]}).sort((a,b)=>a[0]-b[0]).slice(0,cap).map(x=>x[1]);
   label();const q=[...on],next=()=>{const v=q.shift();if(v)start(v).then(next)};next();next();next()}
 function sync(){const s=live();hero.classList.toggle('off',!s);if(s)resumed=performance.now();on.forEach(v=>{if(v.src)s?v.play().catch(()=>{}):v.pause()});clearInterval(tick);if(s&&!calm)tick=setInterval(addLine,1500);begin()}
@@ -77,11 +81,17 @@ const wUi=()=>{wb.className='wk-pp'+(wOn?'':' off');wb.setAttribute('aria-label'
 const wSync=()=>{wb.hidden=false;const go=wOn&&wIn&&!document.hidden;if(go){if(!wv.src)wv.src=wv.dataset.src;wv.play().catch(e=>{if(e.name==='NotAllowedError'){wOn=false;wUi()}})}else wv.pause();wUi()};
 wb.onclick=()=>{wOn=!wOn;wSync()};new IntersectionObserver(l=>{wIn=l[l.length-1].isIntersecting;wSync()},{threshold:.25}).observe(wv);document.addEventListener('visibilitychange',wSync);
 
-/* 手机上往下滑时收起助手按钮，往上滑、回到顶部或到页底再出来 */
-let ly=scrollY,ft;addEventListener('scroll',()=>{if(innerWidth>=700)return;const d=scrollY-ly;ly=scrollY;if(d>3)H.classList.add('fab-off');else if(d<-3)H.classList.remove('fab-off');clearTimeout(ft);ft=setTimeout(()=>{if(scrollY<80||scrollY+innerHeight>H.scrollHeight-80)H.classList.remove('fab-off')},200)},{passive:true});
+/* 右下角只留一个助手按钮。1280 以下：滚动时收起，停下来时看它底下有没有字或能点的东西，没有才出来；页脚另有固定入口。
+   1280 以上两边有空地，一直在；1440 以下只显示圆钮 */
+const under=()=>{const b={l:innerWidth-64,t:innerHeight-64,r:innerWidth-12,b:innerHeight-12},g=document.createRange(),done=new Set();
+  for(let x=b.l;x<=b.r;x+=13)for(let y=b.t;y<=b.b;y+=13){let e=document.elementsFromPoint(x,y).find(e=>e.id!=='campus-assistant'&&!e.closest('.crew,.crew-skip,.hole-p'));if(!e||e.closest('.fx-vp'))continue;if(e.closest('a,button,input,textarea,select,summary,video,canvas,img'))return true;
+    e=e.closest('p,li,h1,h2,h3,pre')||e;if(done.has(e)||e.childElementCount>12)continue;done.add(e);const w=document.createTreeWalker(e,4);let n;while(n=w.nextNode())if(n.data.trim()){g.selectNodeContents(n);for(const q of g.getClientRects())if(q.right>b.l&&q.left<b.r&&q.bottom>b.t&&q.top<b.b)return true}}return false};
+let ft;const fab=()=>{H.classList.toggle('fab-off',innerWidth<1280&&under())};
+addEventListener('scroll',()=>{if(innerWidth>=1280)return;H.classList.add('fab-off');clearTimeout(ft);ft=setTimeout(fab,180)},{passive:true});
+for(const e of['resize','hashchange','load'])addEventListener(e,()=>setTimeout(fab,120));document.addEventListener('toggle',()=>setTimeout(fab,60),true);if(innerWidth<1280)H.classList.add('fab-off');for(const t of[400,1200,2600])setTimeout(fab,t);if(document.fonts)document.fonts.ready.then(fab);
 
 /* 换语言时，把这里写出来的文字也换掉 */
-document.addEventListener('langchange',()=>{lines=mk();li=0;log.textContent='';fill();bars();label();ui();names();wUi();up.setAttribute('aria-label',T('回到顶部'))});
+document.addEventListener('langchange',()=>{lines=mk();li=0;log.textContent='';fill();bars();label();ui();names();wUi();if(all)sAll();setTimeout(fab,60);up.setAttribute('aria-label',T('回到顶部'))});
 
 window.FX=true;
 }catch(e){H.classList.remove('fx-js');console.warn('动效没有启动：',e)}
